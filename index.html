@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>2048</title>
+<style>
+  body{margin:0;font-family:system-ui,sans-serif;background:#faf8ef;color:#776e65;
+       display:flex;flex-direction:column;align-items:center;touch-action:none;overscroll-behavior:none;
+       user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+  header{width:min(92vw,420px);display:flex;justify-content:space-between;align-items:center}
+  button{border:0;border-radius:8px;padding:10px 14px;background:#8f7a66;color:#fff;font-size:15px}
+  #board{position:relative;width:min(92vw,420px);aspect-ratio:1;background:#bbada0;border-radius:10px;--gap:8px}
+  .bg,.t{position:absolute;left:var(--gap);top:var(--gap);
+         width:calc((100% - 5 * var(--gap)) / 4);height:calc((100% - 5 * var(--gap)) / 4);
+         transform:translate(calc(var(--x) * (100% + var(--gap))),calc(var(--y) * (100% + var(--gap))))}
+  .bg{border-radius:6px;background:#cdc1b4}
+  .t{transition:transform .16s cubic-bezier(.25,.8,.35,1);will-change:transform}
+  .t div{width:100%;height:100%;display:flex;align-items:center;justify-content:center;
+         border-radius:6px;font-weight:700;font-size:min(7vw,32px)}
+  .new div{animation:appear .2s ease-out .1s backwards}
+  .merged{z-index:2}
+  .merged div{animation:pop .2s ease-out .12s backwards}
+  @keyframes appear{from{opacity:0;transform:scale(.5)}}
+  @keyframes pop{0%{opacity:0;transform:scale(.9)}50%{opacity:1;transform:scale(1.1)}}
+  #status{min-height:24px}
+  #link{font-size:12px;opacity:.6}
+</style>
+</head>
+<body>
+<header>
+  <h1>2048</h1>
+  <div>Счёт: <b id="score">0</b> · Рекорд: <b id="best">0</b></div>
+  <button id="new">Заново</button>
+</header>
+<div id="board"></div>
+<p id="status"></p>
+<div id="link"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const colors = {2:'#eee4da',4:'#ede0c8',8:'#f2b179',16:'#f59563',32:'#f67c5f',64:'#f65e3b',
+  128:'#edcf72',256:'#edcc61',512:'#edc850',1024:'#edc53f',2048:'#edc22e'};
+const board = $('board');
+let g, score, best = 0, won, dying = [];
+try { best = +localStorage.getItem('best2048') || 0; } catch (e) {}
+
+for (let i = 0; i < 16; i++) {
+  const c = document.createElement('div');
+  c.className = 'bg';
+  c.style.setProperty('--x', i % 4);
+  c.style.setProperty('--y', i / 4 | 0);
+  board.appendChild(c);
+}
+
+function place(t, i) {
+  t.el.style.setProperty('--x', i % 4);
+  t.el.style.setProperty('--y', i / 4 | 0);
+}
+function tile(v, i, cls) {
+  const el = document.createElement('div'), face = document.createElement('div');
+  el.className = 't ' + cls;
+  face.textContent = v;
+  face.style.background = colors[v] || '#3c3a32';
+  face.style.color = v > 4 ? '#fff' : '#776e65';
+  el.appendChild(face);
+  const t = {v, el};
+  place(t, i);
+  board.appendChild(el);
+  return t;
+}
+function add() {
+  const free = g.map((t, i) => t ? -1 : i).filter(i => i >= 0);
+  if (!free.length) return;
+  const i = free[Math.random() * free.length | 0];
+  g[i] = tile(Math.random() < .9 ? 2 : 4, i, 'new');
+}
+function hud() {
+  $('score').textContent = score;
+  $('best').textContent = best;
+}
+// dir: 0 влево, 1 вправо, 2 вверх, 3 вниз
+function lineIdx(n, dir) {
+  const a = [0, 1, 2, 3].map(k => dir < 2 ? n * 4 + k : k * 4 + n);
+  return dir % 2 ? a.reverse() : a;
+}
+function canMove() {
+  return g.some((t, i) => !t || (i % 4 < 3 && g[i + 1] && t.v === g[i + 1].v) ||
+                                 (i < 12 && g[i + 4] && t.v === g[i + 4].v));
+}
+function move(dir) {
+  // убрать старые половинки слившихся плиток (в т.ч. при быстрых свайпах)
+  dying.forEach(t => t.el.remove());
+  dying = [];
+  g.forEach(t => t && t.el.classList.remove('new', 'merged'));
+
+  const next = Array(16).fill(null);
+  let changed = false;
+  for (let n = 0; n < 4; n++) {
+    const idx = lineIdx(n, dir);
+    const line = idx.map(i => g[i]).filter(Boolean);
+    let pos = 0;
+    for (let k = 0; k < line.length; k++) {
+      const a = line[k], b = line[k + 1], to = idx[pos++];
+      if (g[to] !== a) changed = true;
+      place(a, to);
+      if (b && a.v === b.v) {
+        place(b, to);
+        dying.push(a, b);
+        next[to] = tile(a.v * 2, to, 'merged');
+        score += a.v * 2;
+        changed = true;
+        k++;
+      } else next[to] = a;
+    }
+  }
+  if (!changed) return;
+  g = next;
+  add();
+  if (score > best) { best = score; try { localStorage.setItem('best2048', best); } catch (e) {} }
+  hud();
+  if (!won && g.some(t => t && t.v === 2048)) { won = true; $('status').textContent = 'Победа! Можно играть дальше.'; }
+  else if (!canMove()) $('status').textContent = 'Ходов больше нет';
+}
+function start() {
+  board.querySelectorAll('.t').forEach(el => el.remove());
+  g = Array(16).fill(null); dying = []; score = 0; won = false;
+  $('status').textContent = '';
+  add(); add(); hud();
+}
+
+// свайп срабатывает сразу, не дожидаясь отпускания пальца
+let x, y;
+addEventListener('pointerdown', e => { x = e.clientX; y = e.clientY; });
+addEventListener('pointermove', e => {
+  if (x === undefined) return;
+  const dx = e.clientX - x, dy = e.clientY - y;
+  if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return;
+  x = undefined;
+  move(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 1 : 0) : (dy > 0 ? 3 : 2));
+});
+addEventListener('pointerup', () => { x = undefined; });
+addEventListener('pointercancel', () => { x = undefined; });
+addEventListener('keydown', e => {
+  const d = {ArrowLeft:0, ArrowRight:1, ArrowUp:2, ArrowDown:3}[e.key];
+  if (d !== undefined) { e.preventDefault(); move(d); }
+});
+$('new').onclick = start;
+start();
+</script>
+
+<script type="module">
+// Подключение к Link. Игра работает и без него.
+const out = document.getElementById('link');
+try {
+  const { default: LinkMiniApp } = await import('https://esm.sh/@link-apps/miniapp');
+  await LinkMiniApp.init();
+  out.textContent = 'Подключено к Link';
+} catch (e) {
+  out.textContent = 'Link: ' + (e.code || 'SDK не загрузился');
+}
+</script>
+</body>
+</html>
