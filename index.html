@@ -1,164 +1,4270 @@
+ 
 <!doctype html>
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+
+<meta name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1,
+               user-scalable=no, viewport-fit=cover">
+
+<meta name="theme-color" content="#18182b">
+
 <title>2048</title>
+
 <style>
-  body{margin:0;font-family:system-ui,sans-serif;background:#faf8ef;color:#776e65;
-       display:flex;flex-direction:column;align-items:center;touch-action:none;overscroll-behavior:none;
-       user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
-  header{width:min(92vw,420px);display:flex;justify-content:space-between;align-items:center}
-  button{border:0;border-radius:8px;padding:10px 14px;background:#8f7a66;color:#fff;font-size:15px}
-  #board{position:relative;width:min(92vw,420px);aspect-ratio:1;background:#bbada0;border-radius:10px;--gap:8px}
-  .bg,.t{position:absolute;left:var(--gap);top:var(--gap);
-         width:calc((100% - 5 * var(--gap)) / 4);height:calc((100% - 5 * var(--gap)) / 4);
-         transform:translate(calc(var(--x) * (100% + var(--gap))),calc(var(--y) * (100% + var(--gap))))}
-  .bg{border-radius:6px;background:#cdc1b4}
-  .t{transition:transform .16s cubic-bezier(.25,.8,.35,1);will-change:transform}
-  .t div{width:100%;height:100%;display:flex;align-items:center;justify-content:center;
-         border-radius:6px;font-weight:700;font-size:min(7vw,32px)}
-  .new div{animation:appear .2s ease-out .1s backwards}
-  .merged{z-index:2}
-  .merged div{animation:pop .2s ease-out .12s backwards}
-  @keyframes appear{from{opacity:0;transform:scale(.5)}}
-  @keyframes pop{0%{opacity:0;transform:scale(.9)}50%{opacity:1;transform:scale(1.1)}}
-  #status{min-height:24px}
-  #link{font-size:12px;opacity:.6}
+/* =========================================
+   ОСНОВНЫЕ НАСТРОЙКИ
+========================================= */
+
+:root {
+  --bg1: #141425;
+  --bg2: #242443;
+  --accent: #a78bfa;
+  --accent2: #7c5cfc;
+
+  --text: #ffffff;
+  --muted: #a9a9c5;
+
+  --panel: rgba(255,255,255,.075);
+  --panel-border: rgba(255,255,255,.10);
+
+  --board-color: rgba(255,255,255,.10);
+  --cell-color: rgba(255,255,255,.075);
+
+  --dialog: #23233b;
+
+  --radius: 15px;
+  --gap: 9px;
+  --n: 4;
+
+  --vh: 100vh;
+  --reserve: 116px;
+
+  --size: min(
+    91vw,
+    500px,
+    calc(var(--vh) - var(--reserve) * 2)
+  );
+
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+@supports (height: 100dvh) {
+  :root {
+    --vh: 100dvh;
+  }
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+body {
+  font-family:
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    system-ui,
+    sans-serif;
+
+  background: var(--bg1);
+  color: var(--text);
+
+  user-select: none;
+  -webkit-user-select: none;
+  overscroll-behavior: none;
+
+  transition:
+    background .35s ease,
+    color .35s ease;
+}
+
+button,
+input {
+  font: inherit;
+}
+
+button {
+  border: none;
+  outline: none;
+  cursor: pointer;
+  color: inherit;
+  touch-action: manipulation;
+}
+
+button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+button:active {
+  transform: scale(.95);
+}
+
+button:disabled {
+  opacity: .35;
+}
+
+svg {
+  width: 23px;
+  height: 23px;
+  display: block;
+  flex-shrink: 0;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* =========================================
+   ФОН
+========================================= */
+
+#background {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+
+  background:
+    radial-gradient(
+      ellipse at 12% 12%,
+      var(--glow1, #7c5cfc38),
+      transparent 53%
+    ),
+    radial-gradient(
+      ellipse at 90% 88%,
+      var(--glow2, #ec48992b),
+      transparent 53%
+    ),
+    linear-gradient(
+      145deg,
+      var(--bg1),
+      var(--bg2)
+    );
+
+  pointer-events: none;
+}
+
+#customBackground {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: cover;
+
+  opacity: 0;
+
+  transition: opacity .35s ease;
+
+  pointer-events: none;
+}
+
+#customBackground.active {
+  opacity: 1;
+}
+
+#customBackground::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: rgba(10,10,25,.40);
+}
+
+#decoration {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+
+  pointer-events: none;
+
+  background-image:
+    radial-gradient(
+      var(--text) .65px,
+      transparent .65px
+    );
+
+  background-size: 23px 23px;
+  opacity: .045;
+}
+
+body[data-theme="space"] #decoration {
+  opacity: .17;
+  background-size: 31px 31px;
+}
+
+body[data-theme="neon"] #decoration {
+  opacity: .08;
+
+  background-image:
+    linear-gradient(
+      var(--accent) 1px,
+      transparent 1px
+    ),
+    linear-gradient(
+      90deg,
+      var(--accent) 1px,
+      transparent 1px
+    );
+
+  background-size: 42px 42px;
+}
+
+/* =========================================
+   ОСНОВНОЙ ЭКРАН
+========================================= */
+
+#game {
+  position: fixed;
+  inset: 0;
+
+  width: 100%;
+  height: var(--vh);
+
+  z-index: 1;
+
+  display: grid;
+
+  grid-template-rows:
+    minmax(0, 1fr)
+    var(--size)
+    minmax(0, 1fr);
+
+  justify-items: center;
+
+  touch-action: none;
+
+  overflow: hidden;
+}
+
+.game-header {
+  width: var(--size);
+
+  display: flex;
+  flex-direction: column;
+
+  align-self: end;
+
+  gap: 13px;
+
+  padding-bottom: 18px;
+}
+
+.top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  gap: 10px;
+}
+
+.logo {
+  font-size: clamp(32px, 8vw, 48px);
+  line-height: 1;
+  font-weight: 900;
+  letter-spacing: -3px;
+
+  background: linear-gradient(
+    125deg,
+    var(--accent),
+    var(--accent2)
+  );
+
+  color: var(--accent);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.actions {
+  display: flex;
+  gap: 9px;
+}
+
+.icon-button {
+  width: 45px;
+  height: 45px;
+
+  border-radius: 15px;
+
+  display: flex;
+  justify-content: center;
+  align-items: center;
+
+  background: var(--panel);
+  border: 1px solid var(--panel-border);
+
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+
+  transition:
+    transform .15s ease,
+    background .2s ease;
+}
+
+.icon-button.primary {
+  background: linear-gradient(
+    135deg,
+    var(--accent),
+    var(--accent2)
+  );
+
+  border-color: transparent;
+  color: #fff;
+
+  box-shadow: 0 5px 18px #00000018;
+}
+
+@media (hover: hover) {
+  .icon-button:hover {
+    transform: translateY(-2px);
+  }
+
+  .option-card:hover,
+  .theme-card:hover {
+    transform: translateY(-2px);
+  }
+}
+
+/* =========================================
+   СЧЁТ
+========================================= */
+
+.stats {
+  display: flex;
+  gap: 10px;
+}
+
+.stat {
+  position: relative;
+
+  flex: 1;
+  min-width: 0;
+
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  padding: 11px 15px;
+
+  border-radius: 16px;
+
+  background: var(--panel);
+  border: 1px solid var(--panel-border);
+
+  backdrop-filter: blur(15px);
+  -webkit-backdrop-filter: blur(15px);
+}
+
+.stat-label {
+  font-size: 11px;
+  font-weight: 700;
+
+  color: var(--muted);
+
+  text-transform: uppercase;
+  letter-spacing: .65px;
+}
+
+.stat-value {
+  font-size: clamp(17px, 4.5vw, 23px);
+  line-height: 1.1;
+  font-weight: 800;
+
+  font-variant-numeric: tabular-nums;
+}
+
+#best {
+  color: var(--accent);
+}
+
+.score-plus {
+  position: absolute;
+
+  right: 12px;
+  top: 5px;
+
+  font-weight: 900;
+  font-size: 18px;
+
+  color: var(--accent);
+
+  pointer-events: none;
+
+  animation: scoreUp .7s ease-out forwards;
+
+  z-index: 10;
+}
+
+@keyframes scoreUp {
+  from {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  to {
+    opacity: 0;
+    transform: translateY(-35px);
+  }
+}
+
+/* =========================================
+   ИГРОВОЕ ПОЛЕ
+========================================= */
+
+#board {
+  position: relative;
+
+  width: var(--size);
+  height: var(--size);
+
+  border-radius: 25px;
+
+  background: var(--board-color);
+
+  border: 1px solid var(--panel-border);
+
+  box-shadow:
+    0 25px 65px rgba(0,0,0,.15),
+    inset 0 1px 0 rgba(255,255,255,.10);
+
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+
+  isolation: isolate;
+
+  transition:
+    background .3s ease,
+    border-radius .3s ease,
+    box-shadow .3s ease;
+}
+
+#boardInner {
+  position: absolute;
+  inset: calc(var(--gap) / 2);
+
+  z-index: 2;
+}
+
+.bg,
+.tile {
+  position: absolute;
+
+  top: 0;
+  left: 0;
+
+  width: calc(100% / var(--n));
+  height: calc(100% / var(--n));
+
+  padding: calc(var(--gap) / 2);
+
+  transform:
+    translate3d(
+      calc(var(--x) * 100%),
+      calc(var(--y) * 100%),
+      0
+    );
+
+  pointer-events: none;
+}
+
+.bg-face {
+  width: 100%;
+  height: 100%;
+
+  background: var(--cell-color);
+
+  border-radius: var(--radius);
+
+  transition:
+    border-radius .25s ease,
+    background .25s ease;
+}
+
+.tile {
+  z-index: 2;
+
+  will-change: transform;
+
+  transition:
+    transform .155s cubic-bezier(.22,.76,.30,1);
+}
+
+.face {
+  position: relative;
+
+  width: 100%;
+  height: 100%;
+
+  display: flex;
+  justify-content: center;
+  align-items: center;
+
+  border-radius: var(--radius);
+
+  font-size: var(--tile-font);
+  font-weight: 850;
+  line-height: 1;
+
+  letter-spacing: -.045em;
+  font-variant-numeric: tabular-nums;
+
+  background: var(--tile-color);
+  color: var(--tile-text);
+
+  box-shadow:
+    inset 0 2px 0 rgba(255,255,255,.13),
+    0 3px 7px rgba(0,0,0,.09);
+
+  transition:
+    border-radius .25s ease,
+    background .22s ease;
+
+  overflow: hidden;
+}
+
+.tile.new .face {
+  animation:
+    appear .23s cubic-bezier(.2,.75,.35,1.3)
+    .09s backwards;
+}
+
+.tile.merged {
+  z-index: 4;
+}
+
+.tile.merged .face {
+  animation:
+    merge .24s cubic-bezier(.22,.76,.3,1)
+    .13s backwards;
+}
+
+.tile.dying {
+  z-index: 3;
+}
+
+.tile.big .face {
+  box-shadow:
+    0 0 24px var(--tile-color),
+    inset 0 2px 0 rgba(255,255,255,.25);
+}
+
+@keyframes appear {
+  0% {
+    opacity: 0;
+    transform: scale(.3);
+  }
+
+  75% {
+    opacity: 1;
+    transform: scale(1.07);
+  }
+
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes merge {
+  0% {
+    opacity: 0;
+    transform: scale(.78);
+  }
+
+  45% {
+    opacity: 1;
+    transform: scale(1.14);
+  }
+
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* =========================================
+   СТИЛИ ПОЛЯ
+========================================= */
+
+/* Стекло */
+
+body[data-style="glass"] #board {
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+}
+
+body[data-style="glass"] .face::after {
+  content: "";
+
+  position: absolute;
+  inset: 0;
+
+  background: linear-gradient(
+    145deg,
+    rgba(255,255,255,.20),
+    transparent 55%
+  );
+
+  pointer-events: none;
+}
+
+/* Минимализм */
+
+body[data-style="flat"] #board {
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+body[data-style="flat"] .face {
+  box-shadow: none;
+}
+
+/* Объёмные плитки */
+
+body[data-style="3d"] .face {
+  box-shadow:
+    inset 0 -5px 0 rgba(0,0,0,.17),
+    inset 0 2px 0 rgba(255,255,255,.3),
+    0 4px 5px rgba(0,0,0,.15);
+
+  padding-bottom: 4px;
+}
+
+body[data-style="3d"] .bg-face {
+  box-shadow:
+    inset 0 3px 8px rgba(0,0,0,.13);
+}
+
+/* Неон */
+
+body[data-style="neon"] #board {
+  border: 1px solid var(--accent);
+
+  box-shadow:
+    0 0 24px color-mix(
+      in srgb,
+      var(--accent) 22%,
+      transparent
+    ),
+    inset 0 0 25px rgba(0,0,0,.1);
+}
+
+body[data-style="neon"] .face {
+  border: 2px solid var(--tile-color);
+
+  background: rgba(15,15,32,.88);
+
+  color: var(--tile-color);
+
+  box-shadow:
+    0 0 11px color-mix(
+      in srgb,
+      var(--tile-color) 35%,
+      transparent
+    );
+
+  text-shadow:
+    0 0 8px var(--tile-color);
+}
+
+/* Конфеты */
+
+body[data-style="candy"] .face {
+  background: linear-gradient(
+    145deg,
+    color-mix(
+      in srgb,
+      var(--tile-color) 67%,
+      white
+    ),
+    var(--tile-color) 65%
+  );
+
+  box-shadow:
+    inset 0 -4px 8px #00000015,
+    inset 0 4px 8px #ffffff40,
+    0 4px 9px #00000013;
+}
+
+body[data-style="candy"] .face::after {
+  content: "";
+
+  position: absolute;
+
+  width: 50%;
+  height: 17%;
+
+  top: 9%;
+  left: 13%;
+
+  border-radius: 100%;
+
+  background: rgba(255,255,255,.19);
+
+  transform: rotate(-12deg);
+}
+
+/* =========================================
+   НИЖНЯЯ ЧАСТЬ
+========================================= */
+
+.game-footer {
+  width: var(--size);
+
+  align-self: start;
+
+  padding-top: 21px;
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+
+  gap: 14px;
+}
+
+.hint {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+
+  gap: 8px;
+
+  color: var(--muted);
+
+  font-size: 13px;
+  font-weight: 500;
+
+  text-align: center;
+}
+
+.hint svg {
+  width: 19px;
+  height: 19px;
+}
+
+.footer-info {
+  display: flex;
+  align-items: center;
+
+  gap: 8px;
+}
+
+.badge {
+  display: flex;
+  align-items: center;
+
+  gap: 6px;
+
+  padding: 7px 13px;
+
+  border: 1px solid var(--panel-border);
+  border-radius: 50px;
+
+  color: var(--muted);
+  background: var(--panel);
+
+  font-size: 12px;
+  font-weight: 600;
+
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.badge-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+
+  background: var(--accent);
+}
+
+/* =========================================
+   МОДАЛЬНЫЕ ОКНА
+========================================= */
+
+.overlay {
+  position: fixed;
+  inset: 0;
+
+  z-index: 100;
+
+  display: flex;
+  justify-content: center;
+  align-items: center;
+
+  padding:
+    max(15px, env(safe-area-inset-top))
+    15px
+    max(15px, env(safe-area-inset-bottom));
+
+  background: rgba(5,5,18,.58);
+
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+
+  transition:
+    opacity .23s ease,
+    visibility .23s ease;
+}
+
+.overlay.open {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
+
+.modal {
+  width: min(100%, 440px);
+
+  max-height: 100%;
+
+  border-radius: 27px;
+
+  background: var(--dialog);
+  color: var(--text);
+
+  border: 1px solid var(--panel-border);
+
+  box-shadow:
+    0 30px 90px rgba(0,0,0,.32);
+
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+
+  scrollbar-width: thin;
+
+  transform: translateY(25px) scale(.96);
+
+  transition:
+    transform .27s cubic-bezier(.2,.8,.3,1);
+}
+
+.overlay.open .modal {
+  transform: translateY(0) scale(1);
+}
+
+.modal-header {
+  position: sticky;
+  top: 0;
+
+  z-index: 5;
+
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  padding: 20px 20px 15px;
+
+  background: var(--dialog);
+
+  border-bottom: 1px solid var(--panel-border);
+}
+
+.modal-title {
+  margin: 0;
+
+  font-size: 23px;
+  font-weight: 850;
+
+  letter-spacing: -.6px;
+}
+
+.close-button {
+  width: 36px;
+  height: 36px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  border-radius: 12px;
+
+  background: var(--panel);
+}
+
+.close-button svg {
+  width: 20px;
+  height: 20px;
+}
+
+.modal-content {
+  padding: 20px;
+}
+
+.section {
+  margin-bottom: 26px;
+}
+
+.section-title {
+  margin: 0 0 12px;
+
+  font-size: 15px;
+  font-weight: 750;
+}
+
+.section-description {
+  margin: 9px 0 0;
+
+  font-size: 12px;
+  line-height: 1.5;
+
+  color: var(--muted);
+}
+
+/* =========================================
+   ТЕМЫ
+========================================= */
+
+.theme-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0,1fr));
+
+  gap: 9px;
+}
+
+.theme-card {
+  position: relative;
+
+  min-width: 0;
+  padding: 6px;
+
+  border-radius: 15px;
+
+  background: var(--panel);
+  border: 2px solid transparent;
+
+  transition:
+    transform .2s ease,
+    border-color .2s ease;
+
+  overflow: hidden;
+}
+
+.theme-card.active {
+  border-color: var(--accent);
+}
+
+.theme-preview {
+  width: 100%;
+  aspect-ratio: 1;
+
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+
+  padding: 7px;
+  gap: 4px;
+
+  border-radius: 10px;
+}
+
+.theme-preview span {
+  border-radius: 5px;
+}
+
+.theme-name {
+  display: block;
+
+  margin-top: 7px;
+
+  text-align: center;
+
+  font-size: 10px;
+  font-weight: 650;
+
+  white-space: nowrap;
+
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.theme-card.active::after {
+  content: "✓";
+
+  position: absolute;
+
+  right: 7px;
+  top: 7px;
+
+  width: 18px;
+  height: 18px;
+
+  display: grid;
+  place-items: center;
+
+  border-radius: 50%;
+
+  background: var(--accent);
+  color: #fff;
+
+  font-size: 12px;
+  font-weight: 800;
+}
+
+/* =========================================
+   ВАРИАНТЫ ОФОРМЛЕНИЯ
+========================================= */
+
+.options-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0,1fr));
+
+  gap: 9px;
+}
+
+.option-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+
+  gap: 9px;
+
+  padding: 12px 6px;
+
+  border-radius: 15px;
+
+  background: var(--panel);
+  border: 2px solid transparent;
+
+  font-size: 12px;
+  font-weight: 650;
+
+  transition:
+    transform .2s ease,
+    border-color .2s ease;
+}
+
+.option-card.active {
+  border-color: var(--accent);
+
+  background: color-mix(
+    in srgb,
+    var(--accent) 13%,
+    transparent
+  );
+}
+
+.style-preview {
+  display: grid;
+  place-items: center;
+
+  width: 45px;
+  height: 45px;
+
+  border-radius: 11px;
+
+  background: var(--accent);
+  color: #fff;
+
+  font-size: 21px;
+  font-weight: 850;
+}
+
+.preview-glass {
+  background: linear-gradient(
+    135deg,
+    var(--accent),
+    var(--accent2)
+  );
+
+  box-shadow:
+    inset 0 2px 0 #ffffff40,
+    0 3px 9px #00000015;
+}
+
+.preview-3d {
+  box-shadow:
+    inset 0 -5px 0 #00000033,
+    inset 0 2px 0 #ffffff44;
+}
+
+.preview-neon {
+  color: var(--accent);
+  background: #151525;
+
+  border: 2px solid var(--accent);
+
+  box-shadow: 0 0 10px var(--accent);
+}
+
+.preview-candy {
+  background: linear-gradient(
+    135deg,
+    #ffb3d9,
+    #fb7185
+  );
+
+  border-radius: 16px;
+
+  box-shadow:
+    inset 0 -4px 6px #00000020,
+    inset 0 4px 5px #ffffff55;
+}
+
+.size-card {
+  font-size: 19px;
+  font-weight: 800;
+  padding: 15px 5px;
+}
+
+.size-card small {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+/* =========================================
+   НАСТРОЙКИ
+========================================= */
+
+.setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  gap: 15px;
+
+  padding: 14px;
+
+  border-radius: 15px;
+
+  background: var(--panel);
+
+  margin-bottom: 9px;
+}
+
+.setting-label {
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.setting-value {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.range {
+  width: 100%;
+  height: 22px;
+
+  margin: 10px 0 0;
+
+  accent-color: var(--accent);
+
+  cursor: pointer;
+
+  touch-action: pan-y;
+}
+
+.switch {
+  position: relative;
+
+  width: 47px;
+  height: 27px;
+
+  flex-shrink: 0;
+}
+
+.switch input {
+  position: absolute;
+
+  width: 100%;
+  height: 100%;
+
+  margin: 0;
+
+  opacity: 0;
+
+  cursor: pointer;
+}
+
+.switch-track {
+  position: absolute;
+  inset: 0;
+
+  border-radius: 30px;
+
+  background: #88888850;
+
+  pointer-events: none;
+
+  transition: background .2s ease;
+}
+
+.switch-track::before {
+  content: "";
+
+  position: absolute;
+
+  width: 21px;
+  height: 21px;
+
+  left: 3px;
+  top: 3px;
+
+  background: #fff;
+
+  border-radius: 50%;
+
+  box-shadow: 0 2px 5px #00000025;
+
+  transition: transform .2s ease;
+}
+
+.switch input:checked + .switch-track {
+  background: var(--accent);
+}
+
+.switch input:checked + .switch-track::before {
+  transform: translateX(20px);
+}
+
+.switch input:focus-visible + .switch-track {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.upload-area {
+  width: 100%;
+  min-height: 100px;
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+
+  gap: 9px;
+
+  border: 1.5px dashed var(--accent);
+  border-radius: 18px;
+
+  background: var(--panel);
+
+  color: var(--accent);
+
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.upload-area svg {
+  width: 27px;
+  height: 27px;
+}
+
+#removeBackground {
+  width: 100%;
+
+  margin-top: 10px;
+
+  display: none;
+}
+
+.main-button {
+  width: 100%;
+
+  min-height: 50px;
+
+  padding: 14px 18px;
+
+  border-radius: 16px;
+
+  background: linear-gradient(
+    135deg,
+    var(--accent),
+    var(--accent2)
+  );
+
+  color: #fff;
+
+  font-size: 15px;
+  font-weight: 750;
+
+  transition: transform .15s ease;
+}
+
+.secondary-button {
+  width: 100%;
+
+  min-height: 46px;
+
+  padding: 12px 18px;
+
+  border-radius: 15px;
+
+  background: var(--panel);
+  border: 1px solid var(--panel-border);
+
+  color: var(--text);
+
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.reset-button {
+  margin-top: 12px;
+
+  width: 100%;
+
+  padding: 12px;
+
+  background: transparent;
+
+  color: var(--muted);
+
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* =========================================
+   ПОБЕДА И ОКОНЧАНИЕ ИГРЫ
+========================================= */
+
+.result-modal {
+  padding: 30px 24px;
+  text-align: center;
+
+  max-width: 365px;
+}
+
+.result-icon {
+  width: 85px;
+  height: 85px;
+
+  display: grid;
+  place-items: center;
+
+  margin: 0 auto 20px;
+
+  border-radius: 26px;
+
+  background: var(--panel);
+
+  font-size: 46px;
+}
+
+.result-title {
+  font-size: 29px;
+  font-weight: 850;
+
+  letter-spacing: -.8px;
+
+  margin: 0 0 10px;
+}
+
+.result-description {
+  margin: 0 0 23px;
+
+  font-size: 15px;
+  line-height: 1.55;
+
+  color: var(--muted);
+}
+
+.result-score {
+  margin: 0 0 22px;
+
+  padding: 17px;
+
+  border-radius: 17px;
+
+  background: var(--panel);
+}
+
+.result-score span {
+  display: block;
+
+  margin-bottom: 5px;
+
+  color: var(--muted);
+
+  font-size: 12px;
+  font-weight: 650;
+
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+.result-score strong {
+  color: var(--accent);
+
+  font-size: 35px;
+  font-weight: 850;
+}
+
+.result-modal .secondary-button {
+  margin-top: 10px;
+}
+
+/* =========================================
+   УВЕДОМЛЕНИЯ
+========================================= */
+
+#toast {
+  position: fixed;
+
+  left: 50%;
+  bottom: max(25px, env(safe-area-inset-bottom));
+
+  z-index: 300;
+
+  max-width: 90vw;
+
+  padding: 13px 20px;
+
+  border-radius: 40px;
+
+  background: #202033;
+  color: #fff;
+
+  font-size: 13px;
+  font-weight: 650;
+  text-align: center;
+
+  box-shadow: 0 8px 30px #00000030;
+
+  opacity: 0;
+  pointer-events: none;
+
+  transform: translate(-50%, 15px);
+
+  transition:
+    opacity .25s ease,
+    transform .25s ease;
+}
+
+#toast.show {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+/* =========================================
+   АДАПТИВНОСТЬ
+========================================= */
+
+@media (max-width: 370px) {
+  :root {
+    --gap: 7px;
+  }
+
+  .stat {
+    padding: 10px;
+  }
+
+  .stat-label {
+    font-size: 10px;
+  }
+
+  .stat-value {
+    font-size: 17px;
+  }
+
+  .hint {
+    font-size: 12px;
+  }
+
+  .modal-content {
+    padding: 15px;
+  }
+
+  .theme-grid {
+    gap: 6px;
+  }
+
+  .theme-card {
+    padding: 4px;
+  }
+
+  .theme-preview {
+    padding: 5px;
+  }
+}
+
+@media (max-height: 710px) {
+  :root {
+    --reserve: 106px;
+  }
+
+  .game-header {
+    gap: 9px;
+    padding-bottom: 13px;
+  }
+
+  .logo {
+    font-size: 35px;
+  }
+
+  .icon-button {
+    width: 40px;
+    height: 40px;
+    border-radius: 13px;
+  }
+
+  .stat {
+    padding: 9px 12px;
+  }
+
+  .game-footer {
+    padding-top: 14px;
+    gap: 11px;
+  }
+}
+
+@media (max-height: 560px) {
+  :root {
+    --reserve: 79px;
+  }
+
+  .game-header {
+    gap: 6px;
+    padding-bottom: 8px;
+  }
+
+  .logo {
+    font-size: 28px;
+  }
+
+  .icon-button {
+    width: 31px;
+    height: 31px;
+    border-radius: 10px;
+  }
+
+  .icon-button svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .stat {
+    padding: 6px 9px;
+    border-radius: 11px;
+  }
+
+  .stat-value {
+    font-size: 16px;
+  }
+
+  .stat-label {
+    font-size: 9px;
+  }
+
+  .game-footer {
+    padding-top: 10px;
+    gap: 8px;
+  }
+
+  .hint {
+    font-size: 11px;
+  }
+
+  .badge {
+    padding: 5px 10px;
+    font-size: 10px;
+  }
+}
+
+/* Горизонтальное положение телефона */
+
+@media (orientation: landscape)
+       and (max-height: 600px)
+       and (min-width: 560px) {
+
+  :root {
+    --size: min(
+      88vh,
+      55vw,
+      490px
+    );
+  }
+
+  #game {
+    grid-template-columns:
+      minmax(0, 1fr)
+      var(--size)
+      minmax(0, 1fr);
+
+    grid-template-rows: 100%;
+
+    align-items: center;
+  }
+
+  #board {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .game-header {
+    grid-column: 1;
+    grid-row: 1;
+
+    width: calc(100% - 22px);
+    max-width: 190px;
+
+    align-self: center;
+
+    padding: 0;
+
+    gap: 14px;
+  }
+
+  .top-row {
+    flex-direction: column;
+    gap: 13px;
+  }
+
+  .logo {
+    font-size: 35px;
+  }
+
+  .actions {
+    justify-content: center;
+    gap: 8px;
+  }
+
+  .icon-button {
+    width: 36px;
+    height: 36px;
+    border-radius: 12px;
+  }
+
+  .stats {
+    flex-direction: column;
+    gap: 9px;
+  }
+
+  .stat {
+    flex-direction: column;
+    gap: 6px;
+    padding: 10px 5px;
+  }
+
+  .stat-value {
+    font-size: 19px;
+  }
+
+  .game-footer {
+    grid-column: 3;
+    grid-row: 1;
+
+    width: calc(100% - 20px);
+    max-width: 190px;
+
+    align-self: center;
+
+    padding: 0;
+  }
+
+  .hint {
+    flex-direction: column;
+    font-size: 12px;
+    line-height: 1.5;
+  }
+
+  .footer-info {
+    flex-direction: column;
+  }
+
+  .badge {
+    padding: 6px 9px;
+    font-size: 11px;
+  }
+}
+
+/* Телефоны: меню выезжает снизу */
+
+@media (max-width: 600px) {
+  #settingsOverlay {
+    align-items: flex-end;
+
+    padding:
+      max(15px, env(safe-area-inset-top))
+      0
+      0;
+  }
+
+  #settingsOverlay .modal {
+    width: 100%;
+    max-height: 92%;
+
+    border-radius: 28px 28px 0 0;
+
+    transform: translateY(100%);
+  }
+
+  #settingsOverlay.open .modal {
+    transform: translateY(0);
+  }
+
+  #settingsOverlay .modal-content {
+    padding-bottom:
+      max(24px, env(safe-area-inset-bottom));
+  }
+}
+
+body.no-animation .tile,
+body.no-animation .face,
+body.no-animation .bg-face {
+  transition: none !important;
+  animation: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .overlay,
+  .modal,
+  .tile,
+  .face {
+    transition: none !important;
+    animation: none !important;
+  }
+}
 </style>
 </head>
-<body>
-<header>
-  <h1>2048</h1>
-  <div>Счёт: <b id="score">0</b> · Рекорд: <b id="best">0</b></div>
-  <button id="new">Заново</button>
-</header>
-<div id="board"></div>
-<p id="status"></p>
-<div id="link"></div>
+
+<body data-theme="violet" data-style="glass">
+
+<!-- Фон -->
+
+<div id="background"></div>
+<div id="customBackground"></div>
+<div id="decoration"></div>
+
+<!-- ======================================
+     ИГРОВОЙ ЭКРАН
+======================================= -->
+
+<main id="game">
+
+  <header class="game-header">
+
+    <div class="top-row">
+
+      <div class="logo">2048</div>
+
+      <div class="actions">
+
+        <!-- Новая игра -->
+
+        <button
+          class="icon-button"
+          id="newGame"
+          aria-label="Новая игра"
+          title="Новая игра">
+
+          <svg viewBox="0 0 24 24">
+            <path d="M3 12a9 9 0 1 1 3 6.7"/>
+            <path d="M3 5v7h7"/>
+          </svg>
+
+        </button>
+
+        <!-- Кастомизация -->
+
+        <button
+          class="icon-button primary"
+          id="openSettings"
+          aria-label="Кастомизация"
+          title="Кастомизация">
+
+          <svg viewBox="0 0 24 24">
+            <path d="
+              M12 3
+              a9 9 0 1 0 0 18
+              h1
+              a2 2 0 0 0 0-4
+              h-.5
+              a2 2 0 0 1 0-4
+              H17
+              a4 4 0 0 0 4-4
+              C21 5.7 17 3 12 3Z
+            "/>
+
+            <circle cx="7.5" cy="10" r="1"/>
+            <circle cx="11" cy="7.5" r="1"/>
+            <circle cx="15.5" cy="8" r="1"/>
+          </svg>
+
+        </button>
+
+      </div>
+    </div>
+
+    <div class="stats">
+
+      <div class="stat" id="scoreBox">
+        <span class="stat-label">Счёт</span>
+        <b class="stat-value" id="score">0</b>
+      </div>
+
+      <div class="stat">
+        <span class="stat-label">Рекорд</span>
+        <b class="stat-value" id="best">0</b>
+      </div>
+
+    </div>
+
+  </header>
+
+  <!-- Игровое поле -->
+
+  <div id="board" aria-label="Игровое поле">
+    <div id="boardInner"></div>
+  </div>
+
+  <!-- Подсказки -->
+
+  <footer class="game-footer">
+
+    <div class="hint">
+
+      <svg viewBox="0 0 24 24">
+        <path d="M12 3v18M3 12h18"/>
+        <path d="m8 7 4-4 4 4"/>
+        <path d="m8 17 4 4 4-4"/>
+        <path d="m7 8-4 4 4 4"/>
+        <path d="m17 8 4 4-4 4"/>
+      </svg>
+
+      <span>Свайпай в любую сторону</span>
+
+    </div>
+
+    <div class="footer-info">
+
+      <div class="badge">
+        <span class="badge-dot"></span>
+        <span id="fieldBadge">4 × 4</span>
+      </div>
+
+      <div class="badge">
+        <span id="themeBadge">Фиолет</span>
+      </div>
+
+    </div>
+
+  </footer>
+
+</main>
+
+<!-- ======================================
+     МЕНЮ КАСТОМИЗАЦИИ
+======================================= -->
+
+<div
+  class="overlay"
+  id="settingsOverlay"
+  aria-hidden="true">
+
+  <section
+    class="modal"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="settingsTitle">
+
+    <div class="modal-header">
+
+      <h2 class="modal-title" id="settingsTitle">
+        Оформление
+      </h2>
+
+      <button
+        class="close-button"
+        id="closeSettings"
+        aria-label="Закрыть">
+
+        <svg viewBox="0 0 24 24">
+          <path d="M6 6l12 12M18 6 6 18"/>
+        </svg>
+
+      </button>
+
+    </div>
+
+    <div class="modal-content">
+
+      <!-- Цветовые темы -->
+
+      <div class="section">
+
+        <h3 class="section-title">
+          Цветовая тема
+        </h3>
+
+        <div class="theme-grid" id="themeGrid"></div>
+
+      </div>
+
+      <!-- Стиль плиток -->
+
+      <div class="section">
+
+        <h3 class="section-title">
+          Стиль игрового поля
+        </h3>
+
+        <div class="options-grid" id="styleGrid">
+
+          <button
+            class="option-card"
+            data-style="glass">
+
+            <span class="style-preview preview-glass">
+              8
+            </span>
+
+            Стекло
+
+          </button>
+
+          <button
+            class="option-card"
+            data-style="flat">
+
+            <span class="style-preview">
+              8
+            </span>
+
+            Плоский
+
+          </button>
+
+          <button
+            class="option-card"
+            data-style="3d">
+
+            <span class="style-preview preview-3d">
+              8
+            </span>
+
+            Объёмный
+
+          </button>
+
+          <button
+            class="option-card"
+            data-style="neon">
+
+            <span class="style-preview preview-neon">
+              8
+            </span>
+
+            Неон
+
+          </button>
+
+          <button
+            class="option-card"
+            data-style="candy">
+
+            <span class="style-preview preview-candy">
+              8
+            </span>
+
+            Конфеты
+
+          </button>
+
+        </div>
+
+      </div>
+
+      <!-- Размер поля -->
+
+      <div class="section">
+
+        <h3 class="section-title">
+          Размер поля
+        </h3>
+
+        <div class="options-grid" id="sizeGrid">
+
+          <button
+            class="option-card size-card"
+            data-size="4">
+
+            4 × 4
+
+            <small>Классика</small>
+
+          </button>
+
+          <button
+            class="option-card size-card"
+            data-size="5">
+
+            5 × 5
+
+            <small>Большое</small>
+
+          </button>
+
+          <button
+            class="option-card size-card"
+            data-size="6">
+
+            6 × 6
+
+            <small>Огромное</small>
+
+          </button>
+
+        </div>
+
+        <p class="section-description">
+          Для каждого размера отдельно сохраняются
+          игра и рекорд.
+        </p>
+
+      </div>
+
+      <!-- Скругление -->
+
+      <div class="section">
+
+        <div style="
+          display:flex;
+          align-items:center;
+          justify-content:space-between;
+        ">
+
+          <h3 class="section-title" style="margin:0">
+            Скругление плиток
+          </h3>
+
+          <span class="setting-value" id="radiusValue">
+            15 px
+          </span>
+
+        </div>
+
+        <input
+          class="range"
+          id="radiusRange"
+          type="range"
+          min="0"
+          max="30"
+          step="1"
+          value="15">
+
+      </div>
+
+      <!-- Фон -->
+
+      <div class="section">
+
+        <h3 class="section-title">
+          Свой фон
+        </h3>
+
+        <button class="upload-area" id="uploadButton">
+
+          <svg viewBox="0 0 24 24">
+            <rect x="3" y="3" width="18" height="18" rx="4"/>
+            <circle cx="8.5" cy="8.5" r="1.5"/>
+            <path d="m4 17 5-5 4 4 3-3 5 5"/>
+          </svg>
+
+          <span id="uploadLabel">
+            Выбрать изображение
+          </span>
+
+        </button>
+
+        <input
+          type="file"
+          accept="image/*"
+          id="backgroundInput"
+          hidden>
+
+        <button
+          class="secondary-button"
+          id="removeBackground">
+
+          Удалить фон
+
+        </button>
+
+        <p class="section-description">
+          Изображение хранится только на вашем устройстве.
+        </p>
+
+      </div>
+
+      <!-- Дополнительные настройки -->
+
+      <div class="section">
+
+        <h3 class="section-title">
+          Дополнительно
+        </h3>
+
+        <div class="setting-row">
+
+          <span class="setting-label">
+            Анимации
+          </span>
+
+          <label class="switch">
+
+            <input
+              type="checkbox"
+              id="animationToggle"
+              checked>
+
+            <span class="switch-track"></span>
+
+          </label>
+
+        </div>
+
+        <div class="setting-row">
+
+          <span class="setting-label">
+            Вибрация
+          </span>
+
+          <label class="switch">
+
+            <input
+              type="checkbox"
+              id="vibrationToggle"
+              checked>
+
+            <span class="switch-track"></span>
+
+          </label>
+
+        </div>
+
+        <div class="setting-row">
+
+          <span class="setting-label">
+            Декоративный фон
+          </span>
+
+          <label class="switch">
+
+            <input
+              type="checkbox"
+              id="decorationToggle"
+              checked>
+
+            <span class="switch-track"></span>
+
+          </label>
+
+        </div>
+
+      </div>
+
+      <button class="main-button" id="saveSettings">
+        Готово
+      </button>
+
+      <button class="reset-button" id="resetSettings">
+        Вернуть стандартное оформление
+      </button>
+
+    </div>
+  </section>
+</div>
+
+<!-- ======================================
+     ОКНО РЕЗУЛЬТАТА
+======================================= -->
+
+<div
+  class="overlay"
+  id="resultOverlay"
+  aria-hidden="true">
+
+  <section
+    class="modal result-modal"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="resultTitle">
+
+    <div class="result-icon" id="resultIcon">
+      🏆
+    </div>
+
+    <h2 class="result-title" id="resultTitle">
+      Победа!
+    </h2>
+
+    <p class="result-description" id="resultDescription">
+      Вы собрали плитку 2048.
+    </p>
+
+    <div class="result-score" id="resultScoreBox">
+
+      <span>Ваш счёт</span>
+
+      <strong id="resultScore">0</strong>
+
+    </div>
+
+    <button class="main-button" id="resultPrimary">
+      Продолжить
+    </button>
+
+    <button
+      class="secondary-button"
+      id="resultSecondary">
+
+      Новая игра
+
+    </button>
+
+  </section>
+
+</div>
+
+<!-- Уведомления -->
+
+<div id="toast" role="status" aria-live="polite"></div>
 
 <script>
+/* =========================================
+   ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ
+========================================= */
+
 const $ = id => document.getElementById(id);
-const colors = {2:'#eee4da',4:'#ede0c8',8:'#f2b179',16:'#f59563',32:'#f67c5f',64:'#f65e3b',
-  128:'#edcf72',256:'#edcc61',512:'#edc850',1024:'#edc53f',2048:'#edc22e'};
+
+const root = document.documentElement;
+
 const board = $('board');
-let g, score, best = 0, won, dying = [];
-try { best = +localStorage.getItem('best2048') || 0; } catch (e) {}
+const boardInner = $('boardInner');
 
-for (let i = 0; i < 16; i++) {
-  const c = document.createElement('div');
-  c.className = 'bg';
-  c.style.setProperty('--x', i % 4);
-  c.style.setProperty('--y', i / 4 | 0);
-  board.appendChild(c);
+const settingsOverlay = $('settingsOverlay');
+const resultOverlay = $('resultOverlay');
+
+function storageGet(key, fallback = null) {
+  try {
+    const value = localStorage.getItem(key);
+
+    return value === null
+      ? fallback
+      : JSON.parse(value);
+
+  } catch {
+    return fallback;
+  }
 }
 
-function place(t, i) {
-  t.el.style.setProperty('--x', i % 4);
-  t.el.style.setProperty('--y', i / 4 | 0);
-}
-function tile(v, i, cls) {
-  const el = document.createElement('div'), face = document.createElement('div');
-  el.className = 't ' + cls;
-  face.textContent = v;
-  face.style.background = colors[v] || '#3c3a32';
-  face.style.color = v > 4 ? '#fff' : '#776e65';
-  el.appendChild(face);
-  const t = {v, el};
-  place(t, i);
-  board.appendChild(el);
-  return t;
-}
-function add() {
-  const free = g.map((t, i) => t ? -1 : i).filter(i => i >= 0);
-  if (!free.length) return;
-  const i = free[Math.random() * free.length | 0];
-  g[i] = tile(Math.random() < .9 ? 2 : 4, i, 'new');
-}
-function hud() {
-  $('score').textContent = score;
-  $('best').textContent = best;
-}
-// dir: 0 влево, 1 вправо, 2 вверх, 3 вниз
-function lineIdx(n, dir) {
-  const a = [0, 1, 2, 3].map(k => dir < 2 ? n * 4 + k : k * 4 + n);
-  return dir % 2 ? a.reverse() : a;
-}
-function canMove() {
-  return g.some((t, i) => !t || (i % 4 < 3 && g[i + 1] && t.v === g[i + 1].v) ||
-                                 (i < 12 && g[i + 4] && t.v === g[i + 4].v));
-}
-function move(dir) {
-  // убрать старые половинки слившихся плиток (в т.ч. при быстрых свайпах)
-  dying.forEach(t => t.el.remove());
-  dying = [];
-  g.forEach(t => t && t.el.classList.remove('new', 'merged'));
+function storageSet(key, value) {
+  try {
+    localStorage.setItem(
+      key,
+      JSON.stringify(value)
+    );
 
-  const next = Array(16).fill(null);
-  let changed = false;
-  for (let n = 0; n < 4; n++) {
-    const idx = lineIdx(n, dir);
-    const line = idx.map(i => g[i]).filter(Boolean);
-    let pos = 0;
-    for (let k = 0; k < line.length; k++) {
-      const a = line[k], b = line[k + 1], to = idx[pos++];
-      if (g[to] !== a) changed = true;
-      place(a, to);
-      if (b && a.v === b.v) {
-        place(b, to);
-        dying.push(a, b);
-        next[to] = tile(a.v * 2, to, 'merged');
-        score += a.v * 2;
-        changed = true;
-        k++;
-      } else next[to] = a;
+    return true;
+
+  } catch {
+    return false;
+  }
+}
+
+function storageRemove(key) {
+  try {
+    localStorage.removeItem(key);
+  } catch {}
+}
+
+let toastTimer = null;
+
+function toast(message) {
+  const el = $('toast');
+
+  clearTimeout(toastTimer);
+
+  el.textContent = message;
+  el.classList.add('show');
+
+  toastTimer = setTimeout(() => {
+    el.classList.remove('show');
+  }, 2400);
+}
+
+function vibrate(duration = 14) {
+  if (!settings.vibration) return;
+
+  try {
+    if (navigator.vibrate) {
+      navigator.vibrate(duration);
+    }
+  } catch {}
+}
+
+/* =========================================
+   ЦВЕТОВЫЕ ТЕМЫ
+========================================= */
+
+const themes = {
+
+  violet: {
+    name: 'Фиолет',
+
+    bg1: '#141425',
+    bg2: '#292448',
+
+    accent: '#b69aff',
+    accent2: '#7955ee',
+
+    text: '#ffffff',
+    muted: '#b5b2ce',
+
+    panel: '#ffffff10',
+    border: '#ffffff19',
+
+    board: '#ffffff16',
+    cell: '#ffffff12',
+
+    dialog: '#24233b',
+
+    glow1: '#8158fa40',
+    glow2: '#ec489928',
+
+    tiles: [
+      '#e3ddff',
+      '#c8baff',
+      '#ae91ff',
+      '#9263f8',
+      '#7c4def',
+      '#e05bdf',
+      '#f05db0',
+      '#f65b88',
+      '#ff865b',
+      '#ffb74d',
+      '#ffda67',
+      '#65eac7',
+      '#45c7ff'
+    ]
+  },
+
+  classic: {
+    name: 'Классика',
+
+    bg1: '#faf8ef',
+    bg2: '#f4eddf',
+
+    accent: '#a18163',
+    accent2: '#826449',
+
+    text: '#75685b',
+    muted: '#9a8d80',
+
+    panel: '#ffffff69',
+    border: '#9c81652b',
+
+    board: '#bbada0',
+    cell: '#cdc1b4',
+
+    dialog: '#faf6ed',
+
+    glow1: '#eacba82b',
+    glow2: '#edc22e14',
+
+    tiles: [
+      '#eee4da',
+      '#ede0c8',
+      '#f2b179',
+      '#f59563',
+      '#f67c5f',
+      '#f65e3b',
+      '#edcf72',
+      '#edcc61',
+      '#edc850',
+      '#edc53f',
+      '#edc22e',
+      '#b58d62',
+      '#795548'
+    ]
+  },
+
+  dark: {
+    name: 'Графит',
+
+    bg1: '#101114',
+    bg2: '#202126',
+
+    accent: '#c7ccd9',
+    accent2: '#777f98',
+
+    text: '#f5f5f7',
+    muted: '#a0a3ae',
+
+    panel: '#ffffff0c',
+    border: '#ffffff15',
+
+    board: '#ffffff0e',
+    cell: '#ffffff0e',
+
+    dialog: '#24252a',
+
+    glow1: '#64748b1c',
+    glow2: '#ffffff05',
+
+    tiles: [
+      '#e4e7ed',
+      '#c9ced8',
+      '#aeb5c3',
+      '#8e9bb3',
+      '#74859e',
+      '#7787dd',
+      '#8c75ed',
+      '#a873e8',
+      '#e671b2',
+      '#ed8d75',
+      '#f2bb63',
+      '#93ddcd',
+      '#6dd7f6'
+    ]
+  },
+
+  neon: {
+    name: 'Неон',
+
+    bg1: '#070b17',
+    bg2: '#101932',
+
+    accent: '#19e6db',
+    accent2: '#0895d9',
+
+    text: '#edffff',
+    muted: '#8ca8c5',
+
+    panel: '#12e5e410',
+    border: '#10ffff20',
+
+    board: '#08e5ff0e',
+    cell: '#07d1ff12',
+
+    dialog: '#101c31',
+
+    glow1: '#00ffff27',
+    glow2: '#e900ff25',
+
+    tiles: [
+      '#7dfdf2',
+      '#29f5d2',
+      '#00e4ed',
+      '#25c3ff',
+      '#7081ff',
+      '#9c6eff',
+      '#d35cff',
+      '#ff49ce',
+      '#ff5e83',
+      '#ff9364',
+      '#ffe45b',
+      '#aaff5a',
+      '#40ff94'
+    ]
+  },
+
+  ocean: {
+    name: 'Океан',
+
+    bg1: '#072a43',
+    bg2: '#10546b',
+
+    accent: '#5fe9ed',
+    accent2: '#008ed0',
+
+    text: '#f2fdff',
+    muted: '#aad8e9',
+
+    panel: '#ffffff12',
+    border: '#ffffff20',
+
+    board: '#ffffff17',
+    cell: '#ffffff15',
+
+    dialog: '#123f55',
+
+    glow1: '#06c5ff36',
+    glow2: '#00e5ba33',
+
+    tiles: [
+      '#cdf6ff',
+      '#a2edff',
+      '#64dcf1',
+      '#35c9eb',
+      '#179ad8',
+      '#357bea',
+      '#6666ea',
+      '#9972f4',
+      '#e068c4',
+      '#f18699',
+      '#ffd377',
+      '#75efbf',
+      '#57ffdf'
+    ]
+  },
+
+  pink: {
+    name: 'Сакура',
+
+    bg1: '#fff2f6',
+    bg2: '#f8e1ee',
+
+    accent: '#e55c99',
+    accent2: '#bb407e',
+
+    text: '#78445c',
+    muted: '#a06b84',
+
+    panel: '#ffffff7a',
+    border: '#c97fa52d',
+
+    board: '#f1b9d3',
+    cell: '#ffffff48',
+
+    dialog: '#fff1f6',
+
+    glow1: '#ff88bc2b',
+    glow2: '#c084fc24',
+
+    tiles: [
+      '#fff2fa',
+      '#ffdaec',
+      '#ffb9dc',
+      '#ff96c9',
+      '#f972ae',
+      '#e95699',
+      '#c756b0',
+      '#b064d2',
+      '#9468e9',
+      '#ff8c78',
+      '#ffb84d',
+      '#7be2c5',
+      '#6acbf1'
+    ]
+  },
+
+  forest: {
+    name: 'Лес',
+
+    bg1: '#0c201b',
+    bg2: '#173c2c',
+
+    accent: '#8ae8a7',
+    accent2: '#28a465',
+
+    text: '#f2fff6',
+    muted: '#9bc5ad',
+
+    panel: '#ffffff0e',
+    border: '#ffffff16',
+
+    board: '#ffffff13',
+    cell: '#ffffff12',
+
+    dialog: '#193b30',
+
+    glow1: '#19e68f26',
+    glow2: '#b6ff4219',
+
+    tiles: [
+      '#dcfce7',
+      '#b8f6cd',
+      '#8cecae',
+      '#59d994',
+      '#2fbd7c',
+      '#159b73',
+      '#25bdb3',
+      '#44c2e7',
+      '#81b0ff',
+      '#b998f6',
+      '#f4da74',
+      '#ffae63',
+      '#f77b73'
+    ]
+  },
+
+  space: {
+    name: 'Космос',
+
+    bg1: '#090b23',
+    bg2: '#241345',
+
+    accent: '#d18bff',
+    accent2: '#6865fa',
+
+    text: '#fcf8ff',
+    muted: '#b6a8d3',
+
+    panel: '#ffffff0f',
+    border: '#ffffff19',
+
+    board: '#ffffff13',
+    cell: '#ffffff10',
+
+    dialog: '#201b39',
+
+    glow1: '#7b38fc45',
+    glow2: '#ea43c32d',
+
+    tiles: [
+      '#e4e6ff',
+      '#c7c6ff',
+      '#a99bff',
+      '#8372ff',
+      '#7350f1',
+      '#9d4cf2',
+      '#c34eef',
+      '#ed65c7',
+      '#ff75a6',
+      '#ff926c',
+      '#ffe989',
+      '#78f3e2',
+      '#66bfff'
+    ]
+  }
+};
+
+/* =========================================
+   НАСТРОЙКИ
+========================================= */
+
+const defaultSettings = {
+  theme: 'violet',
+  style: 'glass',
+  size: 4,
+  radius: 15,
+  animations: true,
+  vibration: true,
+  decoration: true
+};
+
+let settings = {
+  ...defaultSettings,
+  ...storageGet('2048_settings_v3', {})
+};
+
+if (!themes[settings.theme]) {
+  settings.theme = 'violet';
+}
+
+if (![4, 5, 6].includes(settings.size)) {
+  settings.size = 4;
+}
+
+if (!['glass', 'flat', '3d', 'neon', 'candy']
+  .includes(settings.style)) {
+  settings.style = 'glass';
+}
+
+settings.radius = Math.max(
+  0,
+  Math.min(30, Number(settings.radius) || 0)
+);
+
+let customBackground = storageGet(
+  '2048_background_v3',
+  null
+);
+
+let N = settings.size;
+
+function saveSettings() {
+  storageSet('2048_settings_v3', settings);
+}
+
+/* =========================================
+   ПОДГОТОВКА ИГРЫ
+========================================= */
+
+let g = [];
+
+let score = 0;
+let best = 0;
+
+let won = false;
+let gameOver = false;
+
+let dying = [];
+
+let cleanupTimer = null;
+let resultTimer = null;
+
+let modalType = '';
+
+let primaryAction = null;
+let secondaryAction = null;
+
+function currentTheme() {
+  return themes[settings.theme];
+}
+
+function bestKey() {
+  return '2048_best_v3_' + N;
+}
+
+function gameKey() {
+  return '2048_game_v3_' + N;
+}
+
+function getTileColor(value) {
+  const palette = currentTheme().tiles;
+
+  const index = Math.max(
+    0,
+    Math.floor(Math.log2(value)) - 1
+  );
+
+  return palette[index % palette.length];
+}
+
+/* Подбираем контрастный цвет числа */
+
+function getTextColor(hex) {
+  const raw = hex.replace('#', '');
+
+  const r = parseInt(raw.slice(0, 2), 16);
+  const g = parseInt(raw.slice(2, 4), 16);
+  const b = parseInt(raw.slice(4, 6), 16);
+
+  const brightness =
+    (r * 299 + g * 587 + b * 114) / 1000;
+
+  if (settings.theme === 'classic') {
+    return brightness > 205
+      ? '#776e65'
+      : '#ffffff';
+  }
+
+  return brightness > 163
+    ? '#29243d'
+    : '#ffffff';
+}
+
+/* =========================================
+   ПРИМЕНЕНИЕ ТЕМЫ
+========================================= */
+
+function applyTheme() {
+  const t = currentTheme();
+
+  const variables = {
+    '--bg1': t.bg1,
+    '--bg2': t.bg2,
+
+    '--accent': t.accent,
+    '--accent2': t.accent2,
+
+    '--text': t.text,
+    '--muted': t.muted,
+
+    '--panel': t.panel,
+    '--panel-border': t.border,
+
+    '--board-color': t.board,
+    '--cell-color': t.cell,
+
+    '--dialog': t.dialog,
+
+    '--glow1': t.glow1,
+    '--glow2': t.glow2,
+
+    '--radius': settings.radius + 'px',
+    '--n': N
+  };
+
+  Object.entries(variables).forEach(([key, value]) => {
+    root.style.setProperty(key, value);
+  });
+
+  document.body.dataset.theme = settings.theme;
+  document.body.dataset.style = settings.style;
+
+  document.body.classList.toggle(
+    'no-animation',
+    !settings.animations
+  );
+
+  document.querySelector(
+    'meta[name="theme-color"]'
+  ).content = t.bg1;
+
+  $('decoration').style.display =
+    settings.decoration ? 'block' : 'none';
+
+  $('fieldBadge').textContent =
+    N + ' × ' + N;
+
+  $('themeBadge').textContent = t.name;
+
+  updateBackground();
+
+  g.forEach(t => {
+    if (t) updateTile(t);
+  });
+
+  updateSettingsUI();
+
+  updateTileSizes();
+}
+
+/* =========================================
+   СОБСТВЕННЫЙ ФОН
+========================================= */
+
+function updateBackground() {
+  const el = $('customBackground');
+
+  if (customBackground) {
+    el.style.backgroundImage =
+      `url("${customBackground}")`;
+
+    el.classList.add('active');
+
+    $('removeBackground').style.display = 'block';
+
+    $('uploadLabel').textContent =
+      'Заменить изображение';
+
+  } else {
+    el.style.backgroundImage = 'none';
+
+    el.classList.remove('active');
+
+    $('removeBackground').style.display = 'none';
+
+    $('uploadLabel').textContent =
+      'Выбрать изображение';
+  }
+}
+
+$('uploadButton').addEventListener('click', () => {
+  $('backgroundInput').click();
+});
+
+$('backgroundInput').addEventListener(
+  'change',
+  async event => {
+
+    const file = event.target.files[0];
+
+    event.target.value = '';
+
+    if (!file) return;
+
+    if (!file.type.startsWith('image/')) {
+      toast('Выберите изображение');
+      return;
+    }
+
+    if (file.size > 20 * 1024 * 1024) {
+      toast('Изображение должно быть до 20 МБ');
+      return;
+    }
+
+    const url = URL.createObjectURL(file);
+
+    try {
+      const image = new Image();
+
+      await new Promise((resolve, reject) => {
+        image.onload = resolve;
+        image.onerror = reject;
+        image.src = url;
+      });
+
+      const maxDimension = 1500;
+
+      const scale = Math.min(
+        1,
+        maxDimension / Math.max(
+          image.naturalWidth,
+          image.naturalHeight
+        )
+      );
+
+      const canvas = document.createElement('canvas');
+
+      canvas.width = Math.max(
+        1,
+        Math.round(image.naturalWidth * scale)
+      );
+
+      canvas.height = Math.max(
+        1,
+        Math.round(image.naturalHeight * scale)
+      );
+
+      const ctx = canvas.getContext('2d');
+
+      ctx.drawImage(
+        image,
+        0,
+        0,
+        canvas.width,
+        canvas.height
+      );
+
+      customBackground = canvas.toDataURL(
+        'image/jpeg',
+        .76
+      );
+
+      const saved = storageSet(
+        '2048_background_v3',
+        customBackground
+      );
+
+      updateBackground();
+
+      toast(
+        saved
+          ? 'Новый фон установлен'
+          : 'Фон применён до перезагрузки'
+      );
+
+    } catch {
+      toast('Не удалось загрузить изображение');
+
+    } finally {
+      URL.revokeObjectURL(url);
     }
   }
-  if (!changed) return;
-  g = next;
-  add();
-  if (score > best) { best = score; try { localStorage.setItem('best2048', best); } catch (e) {} }
-  hud();
-  if (!won && g.some(t => t && t.v === 2048)) { won = true; $('status').textContent = 'Победа! Можно играть дальше.'; }
-  else if (!canMove()) $('status').textContent = 'Ходов больше нет';
-}
-function start() {
-  board.querySelectorAll('.t').forEach(el => el.remove());
-  g = Array(16).fill(null); dying = []; score = 0; won = false;
-  $('status').textContent = '';
-  add(); add(); hud();
+);
+
+$('removeBackground').addEventListener('click', () => {
+  customBackground = null;
+
+  storageRemove('2048_background_v3');
+
+  updateBackground();
+
+  toast('Фон удалён');
+});
+
+/* =========================================
+   СОЗДАНИЕ ПОЛЯ
+========================================= */
+
+function place(t, index) {
+  t.el.style.setProperty('--x', index % N);
+
+  t.el.style.setProperty(
+    '--y',
+    Math.floor(index / N)
+  );
 }
 
-// свайп срабатывает сразу, не дожидаясь отпускания пальца
-let x, y;
-addEventListener('pointerdown', e => { x = e.clientX; y = e.clientY; });
-addEventListener('pointermove', e => {
-  if (x === undefined) return;
-  const dx = e.clientX - x, dy = e.clientY - y;
-  if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return;
-  x = undefined;
-  move(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 1 : 0) : (dy > 0 ? 3 : 2));
+function createBoard() {
+  boardInner.replaceChildren();
+
+  root.style.setProperty('--n', N);
+
+  for (let i = 0; i < N * N; i++) {
+    const el = document.createElement('div');
+    const face = document.createElement('div');
+
+    el.className = 'bg';
+    face.className = 'bg-face';
+
+    el.style.setProperty('--x', i % N);
+
+    el.style.setProperty(
+      '--y',
+      Math.floor(i / N)
+    );
+
+    el.appendChild(face);
+
+    boardInner.appendChild(el);
+  }
+
+  updateTileSizes();
+}
+
+function tile(value, index, className = '') {
+  const el = document.createElement('div');
+  const face = document.createElement('div');
+
+  el.className = 'tile ' + className;
+  face.className = 'face';
+
+  face.textContent = value;
+
+  el.appendChild(face);
+
+  const t = {
+    v: value,
+    el,
+    face
+  };
+
+  place(t, index);
+
+  updateTile(t);
+
+  boardInner.appendChild(el);
+
+  return t;
+}
+
+function updateTile(t) {
+  const color = getTileColor(t.v);
+
+  t.face.style.setProperty(
+    '--tile-color',
+    color
+  );
+
+  t.face.style.setProperty(
+    '--tile-text',
+    getTextColor(color)
+  );
+
+  t.el.classList.toggle(
+    'big',
+    t.v >= 2048
+  );
+
+  updateSingleTileSize(t);
+}
+
+/* =========================================
+   АДАПТИВНЫЙ РАЗМЕР ЧИСЕЛ
+========================================= */
+
+function updateSingleTileSize(t) {
+  const size = board.clientWidth;
+
+  const cell = size / N;
+
+  const digits = String(t.v).length;
+
+  let factor = .40;
+
+  if (digits === 2) factor = .38;
+  if (digits === 3) factor = .31;
+  if (digits === 4) factor = .255;
+  if (digits === 5) factor = .215;
+  if (digits >= 6) factor = .18;
+
+  const fontSize = Math.max(
+    9,
+    Math.floor(cell * factor)
+  );
+
+  t.face.style.setProperty(
+    '--tile-font',
+    fontSize + 'px'
+  );
+}
+
+function updateTileSizes() {
+  const width = board.clientWidth || 350;
+
+  const gap = Math.max(
+    4,
+    Math.min(
+      11,
+      Math.round((width / N) * .095)
+    )
+  );
+
+  root.style.setProperty(
+    '--gap',
+    gap + 'px'
+  );
+
+  const maxRadius = Math.round(
+    (width / N - gap) * .42
+  );
+
+  root.style.setProperty(
+    '--radius',
+    Math.min(
+      settings.radius,
+      Math.max(0, maxRadius)
+    ) + 'px'
+  );
+
+  g.forEach(t => {
+    if (t) updateSingleTileSize(t);
+  });
+}
+
+if ('ResizeObserver' in window) {
+  const resizeObserver = new ResizeObserver(() => {
+    updateTileSizes();
+  });
+
+  resizeObserver.observe(board);
+
+} else {
+  window.addEventListener(
+    'resize',
+    updateTileSizes
+  );
+}
+
+/* =========================================
+   СОЗДАНИЕ НОВОЙ ПЛИТКИ
+========================================= */
+
+function addTile() {
+  const free = [];
+
+  for (let i = 0; i < g.length; i++) {
+    if (!g[i]) {
+      free.push(i);
+    }
+  }
+
+  if (!free.length) return;
+
+  const index = free[
+    Math.floor(Math.random() * free.length)
+  ];
+
+  const value = Math.random() < .9
+    ? 2
+    : 4;
+
+  g[index] = tile(
+    value,
+    index,
+    'new'
+  );
+}
+
+/* =========================================
+   СЧЁТ И РЕКОРД
+========================================= */
+
+function updateHUD() {
+  $('score').textContent = score;
+  $('best').textContent = best;
+
+  $('fieldBadge').textContent =
+    N + ' × ' + N;
+}
+
+function showScoreGain(amount) {
+  if (!amount || !settings.animations) return;
+
+  const el = document.createElement('span');
+
+  el.className = 'score-plus';
+  el.textContent = '+' + amount;
+
+  $('scoreBox').appendChild(el);
+
+  setTimeout(() => {
+    el.remove();
+  }, 750);
+}
+
+function updateBest() {
+  if (score <= best) return;
+
+  best = score;
+
+  storageSet(bestKey(), best);
+
+  // Совместимость с предыдущей версией игры
+
+  if (N === 4) {
+    storageSet('best2048', best);
+  }
+}
+
+/* =========================================
+   СОХРАНЕНИЕ ПРОГРЕССА
+========================================= */
+
+function saveGame() {
+  if (g.length !== N * N) return;
+
+  storageSet(gameKey(), {
+    cells: g.map(t => t ? t.v : 0),
+    score,
+    won
+  });
+}
+
+function loadGame() {
+  const saved = storageGet(gameKey());
+
+  if (
+    !saved ||
+    !Array.isArray(saved.cells) ||
+    saved.cells.length !== N * N
+  ) {
+    return false;
+  }
+
+  const valid = saved.cells.every(value => {
+    return value === 0 || (
+      Number.isSafeInteger(value) &&
+      value >= 2 &&
+      Number.isInteger(Math.log2(value))
+    );
+  });
+
+  if (
+    !valid ||
+    !saved.cells.some(Boolean) ||
+    !Number.isFinite(saved.score) ||
+    saved.score < 0
+  ) {
+    return false;
+  }
+
+  score = saved.score;
+  won = Boolean(saved.won);
+
+  g = saved.cells.map((value, index) => {
+    return value
+      ? tile(value, index)
+      : null;
+  });
+
+  gameOver = !canMove();
+
+  updateBest();
+  updateHUD();
+
+  return true;
+}
+
+/* =========================================
+   НАПРАВЛЕНИЯ ДВИЖЕНИЯ
+========================================= */
+
+/*
+  0 — влево
+  1 — вправо
+  2 — вверх
+  3 — вниз
+*/
+
+function lineIndices(line, direction) {
+  const indices = [];
+
+  for (let k = 0; k < N; k++) {
+    const index = direction < 2
+      ? line * N + k
+      : k * N + line;
+
+    indices.push(index);
+  }
+
+  if (direction % 2 === 1) {
+    indices.reverse();
+  }
+
+  return indices;
+}
+
+function canMove() {
+  for (let i = 0; i < g.length; i++) {
+    const t = g[i];
+
+    if (!t) return true;
+
+    const x = i % N;
+    const y = Math.floor(i / N);
+
+    if (
+      x < N - 1 &&
+      g[i + 1] &&
+      g[i + 1].v === t.v
+    ) {
+      return true;
+    }
+
+    if (
+      y < N - 1 &&
+      g[i + N] &&
+      g[i + N].v === t.v
+    ) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+/* =========================================
+   ОЧИСТКА АНИМАЦИЙ
+========================================= */
+
+function clearDying() {
+  clearTimeout(cleanupTimer);
+
+  dying.forEach(t => {
+    t.el.remove();
+  });
+
+  dying = [];
+}
+
+function clearAnimations() {
+  clearDying();
+
+  g.forEach(t => {
+    if (!t) return;
+
+    t.el.classList.remove(
+      'new',
+      'merged',
+      'dying'
+    );
+  });
+}
+
+/* =========================================
+   ОСНОВНАЯ МЕХАНИКА ИГРЫ
+========================================= */
+
+function move(direction) {
+  if (
+    settingsOverlay.classList.contains('open') ||
+    resultOverlay.classList.contains('open')
+  ) {
+    return;
+  }
+
+  if (gameOver) {
+    showGameOver();
+    return;
+  }
+
+  if (!g.length) return;
+
+  clearAnimations();
+
+  const next = Array(N * N).fill(null);
+
+  let changed = false;
+  let gained = 0;
+
+  for (let lineNumber = 0; lineNumber < N; lineNumber++) {
+
+    const indices = lineIndices(
+      lineNumber,
+      direction
+    );
+
+    const line = indices
+      .map(index => g[index])
+      .filter(Boolean);
+
+    let position = 0;
+
+    for (let k = 0; k < line.length; k++) {
+      const a = line[k];
+      const b = line[k + 1];
+
+      const destination = indices[position++];
+
+      if (g[destination] !== a) {
+        changed = true;
+      }
+
+      place(a, destination);
+
+      if (b && a.v === b.v) {
+
+        place(b, destination);
+
+        a.el.classList.add('dying');
+        b.el.classList.add('dying');
+
+        dying.push(a, b);
+
+        const newValue = a.v * 2;
+
+        next[destination] = tile(
+          newValue,
+          destination,
+          'merged'
+        );
+
+        gained += newValue;
+
+        changed = true;
+
+        k++;
+
+      } else {
+        next[destination] = a;
+      }
+    }
+  }
+
+  if (!changed) return;
+
+  g = next;
+
+  score += gained;
+
+  addTile();
+
+  if (dying.length) {
+    if (settings.animations) {
+      cleanupTimer = setTimeout(
+        clearDying,
+        175
+      );
+
+    } else {
+      clearDying();
+    }
+  }
+
+  if (gained > 0) {
+    showScoreGain(gained);
+    vibrate(15);
+  }
+
+  updateBest();
+  updateHUD();
+
+  const reached2048 = !won && g.some(
+    t => t && t.v >= 2048
+  );
+
+  if (reached2048) {
+    won = true;
+  }
+
+  gameOver = !canMove();
+
+  saveGame();
+
+  if (reached2048) {
+    vibrate([30, 50, 30]);
+
+    showWin();
+
+  } else if (gameOver) {
+    clearTimeout(resultTimer);
+
+    resultTimer = setTimeout(() => {
+      if (
+        gameOver &&
+        !settingsOverlay.classList.contains('open') &&
+        !resultOverlay.classList.contains('open')
+      ) {
+        showGameOver();
+      }
+    }, settings.animations ? 340 : 0);
+  }
+}
+
+/* =========================================
+   НОВАЯ ИГРА
+========================================= */
+
+function startNewGame() {
+  clearTimeout(resultTimer);
+
+  clearDying();
+
+  boardInner
+    .querySelectorAll('.tile')
+    .forEach(el => el.remove());
+
+  g = Array(N * N).fill(null);
+
+  score = 0;
+  won = false;
+  gameOver = false;
+
+  addTile();
+  addTile();
+
+  updateHUD();
+  updateTileSizes();
+
+  saveGame();
+}
+
+function initializeGame() {
+  clearTimeout(resultTimer);
+
+  clearDying();
+
+  g = [];
+
+  N = settings.size;
+
+  best = Number(storageGet(bestKey(), 0)) || 0;
+
+  if (N === 4) {
+    const oldBest =
+      Number(storageGet('best2048', 0)) || 0;
+
+    best = Math.max(best, oldBest);
+  }
+
+  createBoard();
+
+  if (!loadGame()) {
+    startNewGame();
+  }
+
+  applyTheme();
+
+  updateHUD();
+  updateTileSizes();
+
+  if (
+    gameOver &&
+    !settingsOverlay.classList.contains('open')
+  ) {
+    resultTimer = setTimeout(() => {
+      if (
+        gameOver &&
+        !settingsOverlay.classList.contains('open') &&
+        !resultOverlay.classList.contains('open')
+      ) {
+        showGameOver();
+      }
+    }, 350);
+  }
+}
+
+/* =========================================
+   СВАЙП С ЛЮБОЙ ЧАСТИ ЭКРАНА
+========================================= */
+
+let swipe = null;
+
+const game = $('game');
+
+game.addEventListener('pointerdown', event => {
+  if (!event.isPrimary) return;
+
+  if (
+    event.pointerType === 'mouse' &&
+    event.button !== 0
+  ) {
+    return;
+  }
+
+  if (event.target.closest('button, input, label')) {
+    return;
+  }
+
+  if (
+    settingsOverlay.classList.contains('open') ||
+    resultOverlay.classList.contains('open')
+  ) {
+    return;
+  }
+
+  swipe = {
+    id: event.pointerId,
+
+    x: event.clientX,
+    y: event.clientY
+  };
+
+  try {
+    game.setPointerCapture(event.pointerId);
+  } catch {}
 });
-addEventListener('pointerup', () => { x = undefined; });
-addEventListener('pointercancel', () => { x = undefined; });
-addEventListener('keydown', e => {
-  const d = {ArrowLeft:0, ArrowRight:1, ArrowUp:2, ArrowDown:3}[e.key];
-  if (d !== undefined) { e.preventDefault(); move(d); }
+
+game.addEventListener('pointermove', event => {
+  if (!swipe) return;
+
+  if (swipe.id !== event.pointerId) return;
+
+  const dx = event.clientX - swipe.x;
+  const dy = event.clientY - swipe.y;
+
+  const threshold = Math.max(
+    17,
+    Math.min(
+      28,
+      window.innerWidth * .052
+    )
+  );
+
+  if (
+    Math.max(
+      Math.abs(dx),
+      Math.abs(dy)
+    ) < threshold
+  ) {
+    return;
+  }
+
+  swipe = null;
+
+  const horizontal =
+    Math.abs(dx) > Math.abs(dy);
+
+  const direction = horizontal
+    ? (dx > 0 ? 1 : 0)
+    : (dy > 0 ? 3 : 2);
+
+  move(direction);
 });
-$('new').onclick = start;
-start();
+
+function endSwipe(event) {
+  if (
+    swipe &&
+    swipe.id === event.pointerId
+  ) {
+    swipe = null;
+  }
+}
+
+game.addEventListener('pointerup', endSwipe);
+
+game.addEventListener('pointercancel', endSwipe);
+
+game.addEventListener(
+  'lostpointercapture',
+  endSwipe
+);
+
+window.addEventListener('blur', () => {
+  swipe = null;
+});
+
+/* =========================================
+   УПРАВЛЕНИЕ С КЛАВИАТУРЫ
+========================================= */
+
+window.addEventListener('keydown', event => {
+  if (event.key === 'Escape') {
+
+    if (resultOverlay.classList.contains('open')) {
+      if (modalType === 'restart') {
+        closeResult();
+      }
+
+      return;
+    }
+
+    if (settingsOverlay.classList.contains('open')) {
+      closeSettings();
+    }
+
+    return;
+  }
+
+  if (
+    settingsOverlay.classList.contains('open') ||
+    resultOverlay.classList.contains('open')
+  ) {
+    return;
+  }
+
+  const directions = {
+    ArrowLeft: 0,
+    ArrowRight: 1,
+    ArrowUp: 2,
+    ArrowDown: 3,
+
+    a: 0,
+    d: 1,
+    w: 2,
+    s: 3,
+
+    A: 0,
+    D: 1,
+    W: 2,
+    S: 3,
+
+    ф: 0,
+    в: 1,
+    ц: 2,
+    ы: 3
+  };
+
+  const direction = directions[event.key];
+
+  if (direction !== undefined) {
+    event.preventDefault();
+
+    move(direction);
+  }
+});
+
+/* =========================================
+   ОКНА РЕЗУЛЬТАТА
+========================================= */
+
+function openResult(options) {
+  swipe = null;
+
+  modalType = options.type;
+
+  $('resultIcon').textContent = options.icon;
+
+  $('resultTitle').textContent = options.title;
+
+  $('resultDescription').textContent =
+    options.description;
+
+  $('resultScore').textContent = score;
+
+  $('resultScoreBox').style.display =
+    options.showScore === false
+      ? 'none'
+      : 'block';
+
+  $('resultPrimary').textContent =
+    options.primaryText;
+
+  $('resultSecondary').textContent =
+    options.secondaryText;
+
+  primaryAction = options.primary;
+  secondaryAction = options.secondary;
+
+  resultOverlay.classList.add('open');
+
+  resultOverlay.setAttribute(
+    'aria-hidden',
+    'false'
+  );
+
+  $('game').inert = true;
+
+  $('resultPrimary').focus({
+    preventScroll: true
+  });
+}
+
+function closeResult() {
+  resultOverlay.classList.remove('open');
+
+  resultOverlay.setAttribute(
+    'aria-hidden',
+    'true'
+  );
+
+  $('game').inert =
+    settingsOverlay.classList.contains('open');
+
+  modalType = '';
+
+  primaryAction = null;
+  secondaryAction = null;
+}
+
+$('resultPrimary').addEventListener('click', () => {
+  if (primaryAction) {
+    primaryAction();
+  }
+});
+
+$('resultSecondary').addEventListener('click', () => {
+  if (secondaryAction) {
+    secondaryAction();
+  }
+});
+
+function showWin() {
+  openResult({
+    type: 'win',
+
+    icon: '🏆',
+
+    title: 'Победа!',
+
+    description:
+      'Вы собрали плитку 2048! Сможете добраться до 4096?',
+
+    primaryText: 'Продолжить игру',
+
+    secondaryText: 'Начать заново',
+
+    primary() {
+      closeResult();
+
+      if (gameOver) {
+        showGameOver();
+      }
+    },
+
+    secondary() {
+      closeResult();
+      startNewGame();
+    }
+  });
+}
+
+function showGameOver() {
+  openResult({
+    type: 'gameover',
+
+    icon: score > 0 && score >= best
+      ? '🏅'
+      : '🎮',
+
+    title: 'Игра окончена',
+
+    description: score > 0 && score >= best
+      ? 'Отличный результат! Вы достигли своего рекорда.'
+      : 'Свободных ходов больше нет. Попробуйте ещё раз!',
+
+    primaryText: 'Играть снова',
+
+    secondaryText: 'Посмотреть поле',
+
+    primary() {
+      closeResult();
+      startNewGame();
+    },
+
+    secondary() {
+      closeResult();
+    }
+  });
+}
+
+function confirmRestart() {
+  openResult({
+    type: 'restart',
+
+    icon: '🔄',
+
+    title: 'Начать заново?',
+
+    description:
+      'Текущий прогресс на этом поле будет потерян. Рекорд сохранится.',
+
+    showScore: false,
+
+    primaryText: 'Новая игра',
+
+    secondaryText: 'Отмена',
+
+    primary() {
+      closeResult();
+      startNewGame();
+    },
+
+    secondary() {
+      closeResult();
+    }
+  });
+}
+
+$('newGame').addEventListener('click', () => {
+  confirmRestart();
+});
+
+/* =========================================
+   СОЗДАНИЕ КАРТОЧЕК ТЕМ
+========================================= */
+
+function createThemeCards() {
+  const container = $('themeGrid');
+
+  container.replaceChildren();
+
+  Object.entries(themes).forEach(([id, theme]) => {
+    const card = document.createElement('button');
+
+    card.className = 'theme-card';
+    card.dataset.theme = id;
+
+    const preview = document.createElement('div');
+
+    preview.className = 'theme-preview';
+
+    preview.style.background =
+      `linear-gradient(145deg, ${theme.bg1}, ${theme.bg2})`;
+
+    const colors = [
+      theme.tiles[0],
+      theme.tiles[2],
+      theme.tiles[4],
+      theme.tiles[7]
+    ];
+
+    colors.forEach(color => {
+      const cell = document.createElement('span');
+
+      cell.style.background = color;
+
+      preview.appendChild(cell);
+    });
+
+    const name = document.createElement('span');
+
+    name.className = 'theme-name';
+    name.textContent = theme.name;
+
+    card.appendChild(preview);
+    card.appendChild(name);
+
+    card.addEventListener('click', () => {
+      settings.theme = id;
+
+      applyTheme();
+      saveSettings();
+
+      vibrate(8);
+    });
+
+    container.appendChild(card);
+  });
+}
+
+/* =========================================
+   ОБНОВЛЕНИЕ МЕНЮ НАСТРОЕК
+========================================= */
+
+function updateSettingsUI() {
+  document
+    .querySelectorAll('.theme-card')
+    .forEach(el => {
+
+      const active =
+        el.dataset.theme === settings.theme;
+
+      el.classList.toggle('active', active);
+
+      el.setAttribute(
+        'aria-pressed',
+        String(active)
+      );
+    });
+
+  document
+    .querySelectorAll('#styleGrid [data-style]')
+    .forEach(el => {
+
+      const active =
+        el.dataset.style === settings.style;
+
+      el.classList.toggle('active', active);
+
+      el.setAttribute(
+        'aria-pressed',
+        String(active)
+      );
+    });
+
+  document
+    .querySelectorAll('#sizeGrid [data-size]')
+    .forEach(el => {
+
+      const active =
+        Number(el.dataset.size) === N;
+
+      el.classList.toggle('active', active);
+
+      el.setAttribute(
+        'aria-pressed',
+        String(active)
+      );
+    });
+
+  $('radiusRange').value = settings.radius;
+
+  $('radiusValue').textContent =
+    settings.radius + ' px';
+
+  $('animationToggle').checked =
+    settings.animations;
+
+  $('vibrationToggle').checked =
+    settings.vibration;
+
+  $('decorationToggle').checked =
+    settings.decoration;
+}
+
+/* =========================================
+   ОТКРЫТИЕ И ЗАКРЫТИЕ НАСТРОЕК
+========================================= */
+
+function openSettings() {
+  swipe = null;
+
+  updateSettingsUI();
+
+  settingsOverlay.classList.add('open');
+
+  settingsOverlay.setAttribute(
+    'aria-hidden',
+    'false'
+  );
+
+  $('game').inert = true;
+
+  $('closeSettings').focus({
+    preventScroll: true
+  });
+}
+
+function closeSettings() {
+  settingsOverlay.classList.remove('open');
+
+  settingsOverlay.setAttribute(
+    'aria-hidden',
+    'true'
+  );
+
+  $('game').inert = false;
+
+  saveSettings();
+  saveGame();
+
+  $('openSettings').focus({
+    preventScroll: true
+  });
+}
+
+$('openSettings').addEventListener(
+  'click',
+  openSettings
+);
+
+$('closeSettings').addEventListener(
+  'click',
+  closeSettings
+);
+
+$('saveSettings').addEventListener('click', () => {
+  closeSettings();
+
+  toast('Настройки применены');
+});
+
+settingsOverlay.addEventListener('click', event => {
+  if (event.target === settingsOverlay) {
+    closeSettings();
+  }
+});
+
+/* =========================================
+   ВЫБОР СТИЛЯ
+========================================= */
+
+document
+  .querySelectorAll('#styleGrid [data-style]')
+  .forEach(button => {
+
+    button.addEventListener('click', () => {
+      settings.style = button.dataset.style;
+
+      applyTheme();
+      saveSettings();
+
+      vibrate(8);
+    });
+  });
+
+/* =========================================
+   ВЫБОР РАЗМЕРА ПОЛЯ
+========================================= */
+
+document
+  .querySelectorAll('#sizeGrid [data-size]')
+  .forEach(button => {
+
+    button.addEventListener('click', () => {
+      const newSize = Number(button.dataset.size);
+
+      if (newSize === N) return;
+
+      // Сохраняем старую игру
+
+      saveGame();
+
+      settings.size = newSize;
+
+      saveSettings();
+
+      // Загружаем игру для другого размера
+
+      initializeGame();
+
+      updateSettingsUI();
+
+      vibrate(12);
+
+      toast(
+        'Поле ' +
+        newSize +
+        ' × ' +
+        newSize
+      );
+    });
+  });
+
+/* =========================================
+   СКРУГЛЕНИЕ
+========================================= */
+
+$('radiusRange').addEventListener(
+  'input',
+  event => {
+
+    settings.radius = Number(event.target.value);
+
+    $('radiusValue').textContent =
+      settings.radius + ' px';
+
+    updateTileSizes();
+
+    saveSettings();
+  }
+);
+
+/* =========================================
+   ПЕРЕКЛЮЧАТЕЛИ
+========================================= */
+
+$('animationToggle').addEventListener(
+  'change',
+  event => {
+
+    settings.animations = event.target.checked;
+
+    document.body.classList.toggle(
+      'no-animation',
+      !settings.animations
+    );
+
+    if (!settings.animations) {
+      clearAnimations();
+    }
+
+    saveSettings();
+  }
+);
+
+$('vibrationToggle').addEventListener(
+  'change',
+  event => {
+
+    settings.vibration = event.target.checked;
+
+    saveSettings();
+
+    vibrate(20);
+  }
+);
+
+$('decorationToggle').addEventListener(
+  'change',
+  event => {
+
+    settings.decoration = event.target.checked;
+
+    $('decoration').style.display =
+      settings.decoration
+        ? 'block'
+        : 'none';
+
+    saveSettings();
+  }
+);
+
+/* =========================================
+   СБРОС ОФОРМЛЕНИЯ
+========================================= */
+
+$('resetSettings').addEventListener('click', () => {
+  const currentSize = N;
+
+  settings = {
+    ...defaultSettings,
+    size: currentSize
+  };
+
+  customBackground = null;
+
+  storageRemove('2048_background_v3');
+
+  applyTheme();
+  saveSettings();
+
+  toast('Стандартное оформление восстановлено');
+});
+
+/* =========================================
+   СОХРАНЕНИЕ ПРИ ЗАКРЫТИИ
+========================================= */
+
+document.addEventListener(
+  'visibilitychange',
+  () => {
+
+    if (document.hidden) {
+      swipe = null;
+
+      saveGame();
+      saveSettings();
+    }
+  }
+);
+
+window.addEventListener('pagehide', () => {
+  saveGame();
+  saveSettings();
+});
+
+/* =========================================
+   ЗАПУСК
+========================================= */
+
+createThemeCards();
+
+initializeGame();
+
 </script>
+
+<!-- ======================================
+     LINK MINI APP
+
+     Подключение выполняется незаметно.
+     Ошибки SDK не выводятся в интерфейс.
+     Игра работает и без Link.
+======================================= -->
 
 <script type="module">
-// Подключение к Link. Игра работает и без него.
-const out = document.getElementById('link');
 try {
-  const { default: LinkMiniApp } = await import('https://esm.sh/@link-apps/miniapp');
+  const { default: LinkMiniApp } = await import(
+    'https://esm.sh/@link-apps/miniapp'
+  );
+
   await LinkMiniApp.init();
-  out.textContent = 'Подключено к Link';
-} catch (e) {
-  out.textContent = 'Link: ' + (e.code || 'SDK не загрузился');
+
+} catch {
+  // Ничего не выводим.
+  // Игра продолжает работать автономно.
 }
 </script>
+
 </body>
 </html>
